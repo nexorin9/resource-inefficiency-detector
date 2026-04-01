@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>科室资源低效信号联合挖掘报告</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --secondary: #f1f3f4;
+            --text: #202124;
+            --text-muted: #5f6368;
+            --success: #34a853;
+            --warning: #fbbc04;
+            --danger: #ea4335;
+            --border: #dadce0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            color: var(--text);
+            background: #fff;
+            line-height: 1.6;
+        }
+        .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+        .header {
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 16px;
+            margin-bottom: 32px;
+        }
+        .header h1 {
+            font-size: 28px;
+            color: var(--primary);
+            margin-bottom: 8px;
+        }
+        .header .meta {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+        .summary-card {
+            background: var(--secondary);
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+        .summary-card .value {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        .summary-card .label {
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+        .summary-card.danger .value { color: var(--danger); }
+        .summary-card.warning .value { color: var(--warning); }
+        .summary-card.success .value { color: var(--success); }
+        .section {
+            margin-bottom: 40px;
+        }
+        .section-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+        }
+        .chart-container {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .chart-title {
+            font-size: 16px;
+            font-weight: 500;
+            margin-bottom: 12px;
+            color: var(--text);
+        }
+        .dept-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 16px;
+        }
+        .dept-table th, .dept-table td {
+            border: 1px solid var(--border);
+            padding: 10px 12px;
+            text-align: left;
+            font-size: 14px;
+        }
+        .dept-table th {
+            background: var(--secondary);
+            font-weight: 600;
+        }
+        .dept-table tr:hover { background: #f8f9fa; }
+        .severity-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .severity-high { background: #fce8e6; color: #c5221f; }
+        .severity-medium { background: #fef7e0; color: #e37400; }
+        .severity-low { background: #e8f0fe; color: #1967d2; }
+        .severity-critical { background: #d93025; color: #fff; }
+        .footer {
+            margin-top: 48px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+        .tab-nav {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        .tab-btn {
+            padding: 8px 16px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--text-muted);
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn:hover { color: var(--primary); }
+        .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .indicator-legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+        }
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        .contradiction-list {
+            list-style: none;
+        }
+        .contradiction-item {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 8px;
+        }
+        .contradiction-item .type {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+        .contradiction-item .desc {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏥 科室资源低效信号联合挖掘报告</h1>
+            <div class="meta">
+                <span>生成时间: {{GENERATION_TIME}}</span> |
+                <span>数据范围: {{DATA_RANGE}}</span> |
+                <span>分析引擎: 多变量SPC + IsolationForest</span>
+            </div>
+        </div>
+
+        <!-- 摘要卡片 -->
+        <div class="summary-grid">
+            <div class="summary-card">
+                <div class="value">{{TOTAL_RECORDS}}</div>
+                <div class="label">总记录数</div>
+            </div>
+            <div class="summary-card">
+                <div class="value">{{TOTAL_DEPTS}}</div>
+                <div class="label">科室数量</div>
+            </div>
+            <div class="summary-card warning">
+                <div class="value">{{SPC_OUTLIERS}}</div>
+                <div class="label">SPC异常点</div>
+            </div>
+            <div class="summary-card danger">
+                <div class="value">{{ANOMALY_COUNT}}</div>
+                <div class="label">多变量异常</div>
+            </div>
+            <div class="summary-card danger">
+                <div class="value">{{CONTRADICTION_COUNT}}</div>
+                <div class="label">矛盾信号</div>
+            </div>
+            <div class="summary-card">
+                <div class="value">{{ANOMALY_RATIO}}%</div>
+                <div class="label">异常比例</div>
+            </div>
+        </div>
+
+        <!-- Tab 导航 -->
+        <div class="tab-nav">
+            <button class="tab-btn active" onclick="showTab('trends')">📈 指标趋势</button>
+            <button class="tab-btn" onclick="showTab('comparison')">📊 科室对比</button>
+            <button class="tab-btn" onclick="showTab('contradictions')">⚠️ 矛盾信号</button>
+            <button class="tab-btn" onclick="showTab('heatmap')">🔥 热力图</button>
+        </div>
+
+        <!-- 指标趋势 Tab -->
+        <div id="trends" class="tab-content active">
+            <div class="section">
+                <div class="chart-container">
+                    <div class="chart-title">📈 科室多指标时间序列趋势</div>
+                    <div class="indicator-legend">
+                        <div class="legend-item"><div class="legend-dot" style="background:#1a73e8"></div>床位占用率</div>
+                        <div class="legend-item"><div class="legend-dot" style="background:#34a853"></div>走廊加床率</div>
+                        <div class="legend-item"><div class="legend-dot" style="background:#ea4335"></div>设备使用率</div>
+                        <div class="legend-item"><div class="legend-dot" style="background:#fbbc04"></div>患者满意度</div>
+                    </div>
+                    <div id="trendChart" style="width:100%;height:400px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 科室对比 Tab -->
+        <div id="comparison" class="tab-content">
+            <div class="section">
+                <div class="chart-container">
+                    <div class="chart-title">📊 各科室异常比例对比</div>
+                    <div id="deptComparisonChart" style="width:100%;height:400px;"></div>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">📋 科室详细数据</div>
+                    <table class="dept-table">
+                        <thead>
+                            <tr>
+                                <th>科室代码</th>
+                                <th>科室名称</th>
+                                <th>记录数</th>
+                                <th>异常数</th>
+                                <th>异常比例</th>
+                                <th>矛盾数</th>
+                                <th>SPC超限</th>
+                                <th>风险等级</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{DEPT_TABLE_ROWS}}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 矛盾信号 Tab -->
+        <div id="contradictions" class="tab-content">
+            <div class="section">
+                <div class="chart-container">
+                    <div class="chart-title">⚠️ 矛盾信号分布</div>
+                    <div id="contradictionBarChart" style="width:100%;height:300px;"></div>
+                </div>
+                <div class="section">
+                    <div class="chart-title">📝 矛盾信号详情</div>
+                    <ul class="contradiction-list">
+                        {{CONTRADICTION_LIST}}
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 热力图 Tab -->
+        <div id="heatmap" class="tab-content">
+            <div class="section">
+                <div class="chart-container">
+                    <div class="chart-title">🔥 科室-指标异常热力图</div>
+                    <div id="heatmapChart" style="width:100%;height:450px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>本报告由科室资源低效信号联合挖掘器自动生成</p>
+            <p>基于多变量SPC分析与IsolationForest异常检测 | 数据来源: HIS系统导出</p>
+        </div>
+    </div>
+
+    <script>
+        function showTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // 数据注入
+        const trendData = {{TREND_CHART_DATA}};
+        const deptComparisonData = {{DEPT_COMPARISON_DATA}};
+        const contradictionBarData = {{CONTRADICTION_BAR_DATA}};
+        const heatmapData = {{HEATMAP_DATA}};
+        const deptTableRows = {{DEPT_TABLE_JSON}};
+        const contradictionList = {{CONTRADICTION_LIST_JSON}};
+
+        // 渲染趋势图
+        if (trendData && trendData.length > 0) {
+            const traces = [
+                {
+                    x: trendData.map(d => d.date),
+                    y: trendData.map(d => d.bed_occupancy),
+                    name: '床位占用率',
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    line: {color: '#1a73e8', width: 2},
+                    marker: {size: 4}
+                },
+                {
+                    x: trendData.map(d => d.date),
+                    y: trendData.map(d => d.corridor_bed_rate),
+                    name: '走廊加床率',
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    line: {color: '#34a853', width: 2},
+                    marker: {size: 4}
+                },
+                {
+                    x: trendData.map(d => d.date),
+                    y: trendData.map(d => d.equipment_usage),
+                    name: '设备使用率',
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    line: {color: '#ea4335', width: 2},
+                    marker: {size: 4}
+                },
+                {
+                    x: trendData.map(d => d.date),
+                    y: trendData.map(d => d.patient_satisfaction),
+                    name: '患者满意度',
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    line: {color: '#fbbc04', width: 2},
+                    marker: {size: 4}
+                }
+            ];
+
+            const layout = {
+                showlegend: true,
+                legend: {orientation: 'h', y: -0.2},
+                xaxis: {title: '日期', tickangle: -45},
+                yaxis: {title: '指标值 (0-1)', range: [0, 1]},
+                margin: {t: 20, b: 80}
+            };
+
+            Plotly.newPlot('trendChart', traces, layout, {responsive: true});
+        }
+
+        // 渲染科室对比柱状图
+        if (deptComparisonData && deptComparisonData.length > 0) {
+            const traces = [
+                {
+                    x: deptComparisonData.map(d => d.dept_name),
+                    y: deptComparisonData.map(d => d.anomaly_ratio),
+                    name: '异常比例',
+                    type: 'bar',
+                    marker: {
+                        color: deptComparisonData.map(d => d.anomaly_ratio > 0.3 ? '#ea4335' : d.anomaly_ratio > 0.15 ? '#fbbc04' : '#34a853')
+                    }
+                }
+            ];
+
+            const layout = {
+                xaxis: {title: '科室', tickangle: -45},
+                yaxis: {title: '异常比例'},
+                margin: {t: 20, b: 100}
+            };
+
+            Plotly.newPlot('deptComparisonChart', traces, layout, {responsive: true});
+        }
+
+        // 渲染矛盾信号柱状图
+        if (contradictionBarData && contradictionBarData.length > 0) {
+            const traces = [
+                {
+                    x: contradictionBarData.map(d => d.rule_name),
+                    y: contradictionBarData.map(d => d.count),
+                    name: '出现次数',
+                    type: 'bar',
+                    marker: {
+                        color: contradictionBarData.map(d =>
+                            d.severity === 'critical' ? '#d93025' :
+                            d.severity === 'high' ? '#ea4335' :
+                            d.severity === 'medium' ? '#fbbc04' : '#34a853'
+                        )
+                    }
+                }
+            ];
+
+            const layout = {
+                xaxis: {title: '矛盾类型', tickangle: -45},
+                yaxis: {title: '出现次数'},
+                margin: {t: 20, b: 100}
+            };
+
+            Plotly.newPlot('contradictionBarChart', traces, layout, {responsive: true});
+        }
+
+        // 渲染热力图
+        if (heatmapData && heatmapData.length > 0) {
+            const layout = {
+                xaxis: {title: '指标'},
+                yaxis: {title: '科室', dtick: 1},
+                margin: {t: 20, b: 60}
+            };
+
+            Plotly.newPlot('heatmapChart', heatmapData, layout, {responsive: true});
+        }
+    </script>
+</body>
+</html>

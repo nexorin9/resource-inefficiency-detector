@@ -1,0 +1,282 @@
+# 矛盾信号规则配置文件
+# 定义多指标矛盾检测规则
+
+rules:
+  # ==================== 床位相关矛盾 ====================
+  - rule_id: BED_CORRIDOR_01
+    rule_name: 正规床位空置但走廊加床严重
+    description: 正规床位占用率低于50%但走廊加床率高于20%，存在资源错配
+    rule_type: comparison
+    conditions:
+      - variable: 床位占用率
+        operator: '<'
+        value: 0.5
+      - variable: 走廊加床率
+        operator: '>'
+        value: 0.2
+    severity: high
+    keywords:
+      - 床位
+      - 走廊加床
+      - 资源错配
+    category: bed
+
+  - rule_id: BED_UTIL_01
+    rule_name: 床位占用率与门诊量不匹配
+    description: 床位占用率低于40%但门诊量高于平均水平，床位资源未有效利用
+    rule_type: comparison
+    conditions:
+      - variable: 床位占用率
+        operator: '<'
+        value: 0.4
+    severity: medium
+    keywords:
+      - 床位
+      - 门诊量
+      - 资源利用
+    category: bed
+
+  - rule_id: BED周转_01
+    rule_name: 高床位周转低手术量
+    description: 床位周转率高但手术量低于平均水平，存在床位空置或数据异常
+    rule_type: comparison
+    conditions:
+      - variable: 床位占用率
+        operator: '>'
+        value: 0.9
+      - variable: 门诊量
+        operator: 'percentile_below'
+        value: 0.3
+    severity: high
+    keywords:
+      - 床位
+      - 周转
+      - 手术量
+    category: bed
+
+  # ==================== 设备相关矛盾 ====================
+  - rule_id: EQUIP_OUTPATIENT_01
+    rule_name: 设备高使用率低门诊量
+    description: 设备使用率高于80%但门诊量低于平均水平50%，设备利用效率存疑
+    rule_type: comparison
+    conditions:
+      - variable: 设备使用率
+        operator: '>'
+        value: 0.8
+      - variable: 门诊量
+        operator: 'percentile_below'
+        value: 0.5
+    severity: medium
+    keywords:
+      - 设备
+      - 门诊量
+      - 效率
+    category: equipment
+
+  - rule_id: EQUIP_SATISFACTION_01
+    rule_name: 设备高使用率低满意度
+    description: 设备使用率高但患者满意度低，设备与服务不匹配
+    rule_type: comparison
+    conditions:
+      - variable: 设备使用率
+        operator: '>'
+        value: 0.85
+      - variable: 患者满意度
+        operator: '<'
+        value: 0.7
+    severity: medium
+    keywords:
+      - 设备
+      - 满意度
+      - 不匹配
+    category: equipment
+
+  - rule_id: EQUIP_LOW_01
+    rule_name: 设备低使用率高满意度
+    description: 设备使用率低但患者满意度高，可能存在数据填报问题
+    rule_type: comparison
+    conditions:
+      - variable: 设备使用率
+        operator: '<'
+        value: 0.3
+      - variable: 患者满意度
+        operator: '>'
+        value: 0.85
+    severity: medium
+    keywords:
+      - 设备
+      - 满意度
+      - 数据异常
+    category: equipment
+
+  # ==================== 满意度相关矛盾 ====================
+  - rule_id: SATISFACTION_CORRIDOR_01
+    rule_name: 高满意度与高走廊加床矛盾
+    description: 患者满意度高于90%但走廊加床率高于30%，数据逻辑矛盾
+    rule_type: comparison
+    conditions:
+      - variable: 患者满意度
+        operator: '>'
+        value: 0.9
+      - variable: 走廊加床率
+        operator: '>'
+        value: 0.3
+    severity: high
+    keywords:
+      - 满意度
+      - 走廊加床
+      - 数据矛盾
+    category: satisfaction
+
+  - rule_id: SATISFACTION_BED_01
+    rule_name: 低床位占用低满意度
+    description: 床位占用率低且患者满意度低，资源与服务双重问题
+    rule_type: comparison
+    conditions:
+      - variable: 床位占用率
+        operator: '<'
+        value: 0.5
+      - variable: 患者满意度
+        operator: '<'
+        value: 0.7
+    severity: medium
+    keywords:
+      - 床位
+      - 满意度
+      - 双重问题
+    category: satisfaction
+
+  - rule_id: SATISFACTION_BED_02
+    rule_name: 高床位占用低满意度
+    description: 床位占用率高(>85%)但患者满意度低(<70%)，可能存在服务瓶颈
+    rule_type: comparison
+    conditions:
+      - variable: 床位占用率
+        operator: '>'
+        value: 0.85
+      - variable: 患者满意度
+        operator: '<'
+        value: 0.7
+    severity: high
+    keywords:
+      - 床位
+      - 满意度
+      - 服务瓶颈
+    category: satisfaction
+
+  - rule_id: SATISFACTION_CORRIDOR_02
+    rule_name: 低满意度高走廊加床
+    description: 患者满意度低但走廊加床率高，矛盾加剧
+    rule_type: comparison
+    conditions:
+      - variable: 患者满意度
+        operator: '<'
+        value: 0.6
+      - variable: 走廊加床率
+        operator: '>'
+        value: 0.25
+    severity: critical
+    keywords:
+      - 满意度
+      - 走廊加床
+      - 矛盾加剧
+    category: satisfaction
+
+  # ==================== 综合矛盾 ====================
+  - rule_id: COMPREHENSIVE_01
+    rule_name: 多指标综合异常
+    description: 同时满足多个单指标异常条件，可能存在系统性低效
+    rule_type: custom
+    conditions:
+      - variable: 床位占用率
+        operator: 'percentile_below'
+        value: 0.25
+      - variable: 设备使用率
+        operator: 'percentile_below'
+        value: 0.25
+    severity: critical
+    keywords:
+      - 综合
+      - 系统性
+      - 多指标
+    category: comprehensive
+
+  - rule_id: COMPREHENSIVE_02
+    rule_name: 资源与服务双重低谷
+    description: 床位占用率、设备使用率、满意度三个指标同时低于25%分位数
+    rule_type: custom
+    conditions:
+      - variable: 床位占用率
+        operator: 'percentile_below'
+        value: 0.25
+      - variable: 设备使用率
+        operator: 'percentile_below'
+        value: 0.25
+      - variable: 患者满意度
+        operator: 'percentile_below'
+        value: 0.25
+    severity: critical
+    keywords:
+      - 综合
+      - 资源低谷
+      - 服务低谷
+    category: comprehensive
+
+  # ==================== 极端值异常 ====================
+  - rule_id: EXTREME_01
+    rule_name: 完美数据异常
+    description: 所有指标都接近完美值（满意度>95%且床位占用率70-90%），可能存在数据填报问题
+    rule_type: custom
+    conditions:
+      - variable: 患者满意度
+        operator: '>'
+        value: 0.95
+      - variable: 床位占用率
+        operator: '>'
+        value: 0.7
+      - variable: 床位占用率
+        operator: '<'
+        value: 0.9
+    severity: medium
+    keywords:
+      - 极端值
+      - 数据异常
+      - 完美数据
+    category: extreme
+
+# 规则分类配置
+categories:
+  bed:
+    name: 床位资源矛盾
+    description: 与床位占用、走廊加床相关的矛盾
+  equipment:
+    name: 设备使用矛盾
+    description: 与医疗设备使用效率相关的矛盾
+  satisfaction:
+    name: 患者满意度矛盾
+    description: 与患者满意度数据相关的矛盾
+  comprehensive:
+    name: 综合异常
+    description: 多指标综合分析发现的系统性低效
+  extreme:
+    name: 极端值异常
+    description: 数据过于完美或异常的极端情况
+
+# 严重度配置
+severity_levels:
+  low:
+    name: 低
+    score: 0.25
+    color: '#4CAF50'
+  medium:
+    name: 中
+    score: 0.5
+    color: '#FF9800'
+  high:
+    name: 高
+    score: 0.75
+    color: '#F44336'
+  critical:
+    name: 严重
+    score: 1.0
+    color: '#9C27B0'

@@ -1,0 +1,58 @@
+# SPC (统计过程控制) 引擎配置文件
+# 用于配置多变量异常检测的阈值和参数
+
+# 控制图倍数（默认3σ原则）
+control_limit_multiplier: 3.0
+
+# 单变量异常阈值（百分比）
+univariate_threshold: 0.05
+
+# 多变量T²阈值（异常比例）
+t2_threshold: 0.1
+
+# 最小样本数（用于计算统计量）
+min_samples: 10
+
+# 分析指标列（按顺序）
+analysis_columns:
+  - 床位占用率
+  - 走廊加床率
+  - 设备使用率
+  - 门诊量
+  - 患者满意度
+
+# 各指标合理范围 [min, max]
+valid_ranges:
+  床位占用率:
+    min: 0.0
+    max: 1.0
+  走廊加床率:
+    min: 0.0
+    max: 0.5
+  设备使用率:
+    min: 0.0
+    max: 1.0
+  门诊量:
+    min: 0
+    max: 10000
+  患者满意度:
+    min: 0.0
+    max: 1.0
+
+# IsolationForest 参数
+isolation_forest:
+  # 污染比例
+  contamination: 0.1
+  # 随机种子
+  random_state: 42
+  # 估计器数量
+  n_estimators: 100
+
+# 报告生成配置
+report:
+  # 最大显示异常数
+  max_anomalies: 100
+  # 最大显示矛盾规则数
+  max_contradictions: 50
+  # 科室报告最大Token数
+  max_tokens: 2000
